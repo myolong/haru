@@ -505,7 +505,7 @@ function inR(p, x, y, w, h) { return p.x >= x && p.x <= x + w && p.y >= y && p.y
 
 cv.addEventListener('pointerdown', e => {
   e.preventDefault();
-  if (!running || paused) return;
+  if (!running || paused || G.closing) return;
   const p = toLogical(e);
   // 일시정지
   if (inR(p, W - 50, 6, 44, 36)) { pauseGame(); return; }
@@ -557,6 +557,13 @@ cv.addEventListener('contextmenu', e => e.preventDefault());
 // ===== 업데이트 =====
 function update(dt) {
   if (!running || paused) return;
+  // 마감: 시간이 다 되면 그 자리에서 멈추고 잠깐 '영업 마감' 표시 뒤 결과로
+  if (G.closing) {
+    G.closeT += dt;
+    if (G.msgT > 0) G.msgT -= dt;
+    if (G.closeT >= 0.8) endDay();
+    return;
+  }
   G.t += dt;
   const fire = 1 + 0.18 * save.upg.fire;
 
@@ -627,11 +634,12 @@ function update(dt) {
   if (G.msgT > 0) G.msgT -= dt;
 
   // 영업 종료
-  if (G.t >= DAY_LEN && !G.closing) {
-    G.closing = true; say('영업 마감! 남은 손님만 받아요', 3);
+  if (G.t >= DAY_LEN) {
+    G.t = DAY_LEN; G.closing = true; G.closeT = 0; say('영업 마감!', 3);
     for (const p in G.pointers) stopPour(G.pointers[p]);
+    G.pointers = {};
+    for (const k in keyPour) delete keyPour[k];
   }
-  if (G.closing && (G.customers.every(c => !c) || G.t >= DAY_LEN + 12)) endDay();
 }
 
 // 알바생이 구울 맛: 기다리는 손님에게 모자란 맛 먼저
@@ -1812,7 +1820,7 @@ const MOLD_KEYS = ['q', 'w', 'e', 'a', 's', 'd'];
 const CUST_KEYS = ['z', 'x', 'c'];
 const keyPour = {};
 document.addEventListener('keydown', e => {
-  if (!running || paused || !G) return;
+  if (!running || paused || !G || G.closing) return;
   const k = e.key.toLowerCase();
   if (k === 'p' || k === 'escape') { pauseGame(); return; }
   if (e.repeat) return;
